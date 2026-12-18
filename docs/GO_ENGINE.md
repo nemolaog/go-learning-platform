@@ -1,0 +1,4 @@
+# Go engine
+Each point is row × width + column, starting at the upper left. Neighbors respect row boundaries. A Set doubles as the traversal queue and visited set. Separate sets deduplicate liberties and bordering colors. The move transaction copies cells, removes adjacent opponent groups without liberties, then tests self-capture and positional superko. A rejected move leaves the parent intact.
+
+Exact board strings avoid hash collisions. For N cells and H prior positions the worst case comparison cost is O(NH). Passes bypass repetition checks. Two passes pause play for a shared dead-group selection. Both players review the displayed area and confirm together. Undo to resume a dispute. Each live stone counts one, single-color empty regions count for their border color and White receives komi. Mixed and unbordered regions count for neither side. Life and death require human judgment. This is a custom area ruleset.

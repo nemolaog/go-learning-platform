@@ -1,0 +1,29 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: demo
+        ports: ["5432:5432"]
+    env:
+      DATABASE_URL: postgresql://postgres:demo@localhost:5432/postgres
+      SEED: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npm run lint && npm test && npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - run: npm audit --audit-level=high

@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: demo
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      retries: 15
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:demo@db:5432/postgres
+      SEED: "true"
+      HOST: 0.0.0.0
+    command: sh -c "npx prisma migrate deploy && npm run api"
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3187/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      retries: 15
+  web:
+    build: .
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_URL: http://api:3187
+    command: npm run dev -- --host 0.0.0.0
+    ports:
+      - "127.0.0.1:5173:5173"
+volumes:
+  data:

@@ -1,0 +1,73 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id       String       @id @default(cuid())
+  alias    String       @unique
+  hash     String
+  role     String
+  classes  Class[]
+  members  Membership[]
+  attempts Attempt[]
+  records  Record[]
+}
+
+model Class {
+  id      String       @id @default(cuid())
+  name    String
+  owner   String
+  teacher User         @relation(fields: [owner], references: [id])
+  members Membership[]
+  lessons Lesson[]
+
+  @@index([owner])
+}
+
+model Membership {
+  classId   String
+  studentId String
+  course    Class  @relation(fields: [classId], references: [id])
+  student   User   @relation(fields: [studentId], references: [id])
+
+  @@id([classId, studentId])
+}
+
+model Lesson {
+  id       String    @id @default(cuid())
+  classId  String
+  course   Class     @relation(fields: [classId], references: [id])
+  text     String
+  due      DateTime
+  puzzle   Json
+  attempts Attempt[]
+
+  @@index([classId])
+}
+
+model Attempt {
+  id        String   @id @default(cuid())
+  lessonId  String
+  studentId String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id])
+  student   User     @relation(fields: [studentId], references: [id])
+  solved    Boolean
+  line      Json
+  created   DateTime @default(now())
+
+  @@index([studentId, lessonId])
+}
+
+model Record {
+  id    String @id @default(cuid())
+  owner String
+  user  User   @relation(fields: [owner], references: [id])
+  sgf   String
+
+  @@index([owner])
+}

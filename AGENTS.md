@@ -1,0 +1,2 @@
+# GoSensei contributor instructions
+Communicate with the owner in Chinese. Write application copy, comments and documentation in English. Use strict TypeScript. Keep packages/go-engine pure and independent. Test each rule with deterministic board positions. Validate actions and ownership on the server. Use synthetic aliases exclusively. Never commit credentials, student data or model weights. Run lint, tests and build, then record verified results and remaining gaps in docs/PROGRESS.md. Ask before committing, pushing, purchasing or deploying.
