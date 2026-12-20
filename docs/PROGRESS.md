@@ -1,5 +1,8 @@
 # Progress · 2026-12-17
 
+## GS-DEP-001 · Local verification
+Added root Vercel configuration, explicit Prisma generation and a portable HTML/asset check. On Windows, an isolated locked install with lifecycle scripts disabled reproduced TS2305 before client generation. Generation restored type checking. Both the workspace and isolated build passed with two referenced assets. ESLint and all 31 unit tests passed. Edge loaded and refreshed both production preview routes (`/#/play`, `/#/practice`) with a visible board. No remote deployment was performed or verified. Follow [deployment checks](DEPLOYMENT.md) on the authorized revision. Backend hosting remains separate.
+
 ## Working prototype
 - Strict TypeScript npm workspaces, standalone rules, SVG board, study tree, local play, area confirmation and SGF subset.
 - Three original exercises, daily selection, local attempt history, visual 9×9 editor and authored reply paths.

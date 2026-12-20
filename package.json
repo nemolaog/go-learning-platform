@@ -7,7 +7,7 @@
   ],
   "scripts": {
     "dev": "vite apps/web",
-    "build": "tsc && vite build apps/web",
+    "build": "prisma generate && tsc && vite build apps/web && node scripts/check-web-build.mjs",
     "test": "vitest run packages",
     "api": "tsx apps/api/main.ts",
     "lint": "eslint apps packages"
