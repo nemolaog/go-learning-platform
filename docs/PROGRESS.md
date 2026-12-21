@@ -1,7 +1,9 @@
 # Progress · 2026-12-17
 
-## GS-DEP-001 · Local verification
-Added root Vercel configuration, explicit Prisma generation and a portable HTML/asset check. On Windows, an isolated locked install with lifecycle scripts disabled reproduced TS2305 before client generation. Generation restored type checking. Both the workspace and isolated build passed with two referenced assets. ESLint and all 31 unit tests passed. Edge loaded and refreshed both production preview routes (`/#/play`, `/#/practice`) with a visible board. No remote deployment was performed or verified. Follow [deployment checks](DEPLOYMENT.md) on the authorized revision. Backend hosting remains separate.
+## GS-DEP-001 · Closed
+GitHub main and the successful [Vercel deployment](https://vercel.com/mohans-projects-880f6d09/go-learning-platform/b9tqu69wy6u3ZuHQqC6ddnYyUCeV) matched commit `e51588a95bb76cd87cbe32a6a9faf3f4903f6e2f`. Edge verified the [production site](https://go-learning-platform-alpha.vercel.app) after reload on both hash routes. The board rendered and both bundled assets loaded.
+
+Added root Vercel configuration, explicit Prisma generation and a portable HTML/asset check. On Windows, an isolated locked install with lifecycle scripts disabled reproduced TS2305 before client generation. Generation restored type checking. Both the workspace and isolated build passed with two referenced assets. ESLint and all 31 unit tests passed. Edge loaded and refreshed both production preview routes (`/#/play`, `/#/practice`) with a visible board. Backend hosting remains separate.
 
 ## Working prototype
 - Strict TypeScript npm workspaces, standalone rules, SVG board, study tree, local play, area confirmation and SGF subset.
