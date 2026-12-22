@@ -34,13 +34,41 @@ const tools: Record<string, string> = {
 };
 const demo =
   "(;FF[4]GM[1]SZ[9]KM[6.5]AB[cc][dc][ed][ef][fg][cg][gd][eb][fb][gb]AW[gc][fc][ec][dd][de][df][fe][gg]PL[B]TR[ec]C[Can you put the marked white group in Atari? Explore a continuation on the board.])";
+function loadStudy(study: boolean) {
+  let saved: string | null = null;
+  if (!study) return { tree: root(), saved, error: "" };
+  try {
+    saved = localStorage.getItem("study");
+    return { tree: parse(saved ?? demo), saved, error: "" };
+  } catch {
+    return {
+      tree: parse(demo),
+      saved,
+      error:
+        saved === null
+          ? "Storage unavailable. Export your work as SGF."
+          : "Saved study is unreadable. The original is preserved. Download it before replacing it.",
+    };
+  }
+}
+function download(raw: string, name: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([raw], { type: "application/x-go-sgf" }),
+  );
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
 export function Studio({ study }: { study: boolean }) {
-  const [tree, set] = useState(() =>
-      study ? parse(localStorage.getItem("study") || demo) : root(),
-    ),
+  const [initial] = useState(() => loadStudy(study)),
+    [saved, remember] = useState(initial.saved),
+    [warning, warn] = useState(initial.error),
+    [tree, set] = useState(initial.tree),
     [path, go] = useState<number[]>([]),
     [tool, pick] = useState("Move"),
-    [msg, say] = useState(""),
+    [msg, say] = useState<string | { snapshot: Tree }>(""),
+    [saving, setSaving] = useState(false),
     [dead, mark] = useState<number[]>([]),
     [numbers, toggle] = useState(false);
   const { t, g } = replay(tree, path),
@@ -68,10 +96,69 @@ export function Studio({ study }: { study: boolean }) {
     jump([]);
     pick("Move");
   }
+  function edit(change: (draft: Tree) => void, at = path) {
+    // Copy only the modified path. Sibling variations stay intact on rejection.
+    const draft = { ...tree, k: tree.k.slice() };
+    let node = draft;
+    for (const j of at) {
+      const child = node.k[j];
+      node = node.k[j] = { ...child, k: child.k.slice() };
+    }
+    node.p = structuredClone(node.p);
+    try {
+      change(node);
+      write(draft);
+      set(draft);
+      say("");
+      return true;
+    } catch (e) {
+      say(String(e));
+      return false;
+    }
+  }
+  async function save() {
+    if (saving) return;
+    setSaving(true);
+    function unchanged() {
+      if (localStorage.getItem("study") === saved) return true;
+      say(
+        "Saved study changed in another tab. Your edits are still here. Export your SGF before reloading.",
+      );
+      return false;
+    }
+    try {
+      const raw = write(tree);
+      parse(raw);
+      if (!unchanged()) return;
+      const replacing = saved !== null && saved !== raw;
+      if (replacing && !confirm("Replace the saved study on this device?"))
+        return;
+
+      // Never wait for user input while holding the cross-tab lock.
+      function compareAndWrite() {
+        if (!unchanged()) return;
+        localStorage.setItem("study", raw);
+        remember(raw);
+        warn("");
+        // The immutable tree captured by this click may no longer be current.
+        say({ snapshot: tree });
+      }
+      if (navigator.locks) {
+        await navigator.locks.request("gosensei:study", compareAndWrite);
+      } else {
+        // Let queued storage updates run after the blocking dialog.
+        if (replacing)
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        compareAndWrite();
+      }
+    } catch (e) {
+      say("Could not save. Export your work as SGF. " + String(e));
+    } finally {
+      setSaving(false);
+    }
+  }
   function append(p: Props) {
-    t.k.push({ p, k: [] });
-    set({ ...tree });
-    jump([...path, t.k.length - 1]);
+    if (edit((node) => node.k.push({ p, k: [] }))) jump([...path, t.k.length]);
   }
   function click(i: number) {
     try {
@@ -90,18 +177,21 @@ export function Studio({ study }: { study: boolean }) {
         append({ [g.turn === 1 ? "B" : "W"]: [v] });
       } else if (["AB", "AW", "AE"].includes(tool)) append({ [tool]: [v] });
       else {
-        const remove = t.p[tool]?.some((x) => x.slice(0, 2) === v);
-        for (const k of Object.keys(tools).slice(4)) {
-          if (t.p[k]) {
-            t.p[k] = t.p[k].filter((x) => x.slice(0, 2) !== v);
-            if (!t.p[k].length) delete t.p[k];
+        edit((t) => {
+          const remove = t.p[tool]?.some((x) => x.slice(0, 2) === v);
+          for (const k of Object.keys(tools).slice(4)) {
+            if (t.p[k]) {
+              t.p[k] = t.p[k].filter((x) => x.slice(0, 2) !== v);
+              if (!t.p[k].length) delete t.p[k];
+            }
           }
-        }
-        if (!remove)
-          (t.p[tool] ??= []).push(
-            tool === "LB" ? v + ":" + (prompt("Label") || "A").slice(0, 3) : v,
-          );
-        set({ ...tree });
+          if (!remove)
+            (t.p[tool] ??= []).push(
+              tool === "LB"
+                ? v + ":" + (prompt("Label") || "A").slice(0, 3)
+                : v,
+            );
+        });
       }
     } catch (e) {
       say(String(e));
@@ -145,6 +235,16 @@ export function Studio({ study }: { study: boolean }) {
           locked={!!tree.p.RE && !study}
         />
         <aside>
+          {warning && (
+            <section role="alert">
+              {warning}
+              {saved !== null && (
+                <button onClick={() => download(saved, "Original.sgf")}>
+                  Download original
+                </button>
+              )}
+            </section>
+          )}
           <section>
             <small>
               {study ? "Analysis" : "Two players"} · Komi {g.komi}
@@ -210,8 +310,9 @@ export function Studio({ study }: { study: boolean }) {
                   </p>
                   <button
                     onClick={() => {
-                      tree.p.RE = [score(g, dead).result];
-                      set({ ...tree });
+                      edit((node) => {
+                        node.p.RE = [score(g, dead).result];
+                      }, []);
                     }}
                   >
                     Both agree · Confirm
@@ -227,8 +328,9 @@ export function Studio({ study }: { study: boolean }) {
                   {!study && (
                     <button
                       onClick={() => {
-                        tree.p.RE = [play(g, "resign").result];
-                        set({ ...tree });
+                        edit((node) => {
+                          node.p.RE = [play(g, "resign").result];
+                        }, []);
                       }}
                     >
                       Resign
@@ -259,12 +361,14 @@ export function Studio({ study }: { study: boolean }) {
               {!!path.length && (
                 <button
                   onClick={() => {
-                    replay(tree, path.slice(0, -1)).t.k.splice(
-                      path[path.length - 1],
-                      1,
-                    );
-                    set({ ...tree });
-                    jump(path.slice(0, -1));
+                    const parent = path.slice(0, -1);
+                    if (
+                      edit(
+                        (node) => node.k.splice(path[path.length - 1], 1),
+                        parent,
+                      )
+                    )
+                      jump(parent);
                   }}
                 >
                   Delete branch
@@ -275,8 +379,9 @@ export function Studio({ study }: { study: boolean }) {
                 placeholder="Add a teaching note…"
                 value={t.p.C?.[0] ?? ""}
                 onChange={(e) => {
-                  t.p.C = [e.target.value];
-                  set({ ...tree });
+                  edit((node) => {
+                    node.p.C = [e.target.value];
+                  });
                 }}
               />
             </section>
@@ -293,36 +398,32 @@ export function Studio({ study }: { study: boolean }) {
                       accept=".sgf"
                       onChange={async (e) => {
                         try {
-                          reset(parse(await e.target.files![0].text()));
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (file) reset(parse(await file.text()));
                         } catch (err) {
                           say(String(err));
                         }
                       }}
                     />
                   </label>
-                  <button
-                    onClick={() => {
-                      localStorage.setItem("study", write(tree));
-                      say("Saved on this device");
-                    }}
-                  >
+                  <button onClick={save} disabled={saving}>
                     <Save /> Save
                   </button>
                 </>
               )}
-              <a
-                className="btn"
-                download="GoSensei.sgf"
-                href={
-                  "data:text/plain;charset=utf-8," +
-                  encodeURIComponent(write(tree))
-                }
-              >
+              <button onClick={() => download(write(tree), "GoSensei.sgf")}>
                 <Download /> SGF
-              </a>
+              </button>
             </div>
           </section>
-          <output>{msg}</output>
+          <output>
+            {typeof msg === "string"
+              ? msg
+              : msg.snapshot === tree || write(tree) === saved
+                ? "Saved on this device"
+                : "Earlier version saved. You have unsaved changes. Save again to keep them."}
+          </output>
         </aside>
       </div>
     </>

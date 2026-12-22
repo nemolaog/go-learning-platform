@@ -71,6 +71,11 @@ export function Board({
               }
               if (e.key.startsWith("Arrow")) {
                 e.preventDefault();
+                if (
+                  (e.key === "ArrowLeft" && x === 0) ||
+                  (e.key === "ArrowRight" && x === d)
+                )
+                  return;
                 e.currentTarget.ownerSVGElement
                   ?.querySelectorAll<SVGGElement>("[role=button]")
                   [j]?.focus();

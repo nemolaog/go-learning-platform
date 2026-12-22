@@ -28,14 +28,14 @@ export function init(n = 9, komi = 6.5, h = 0): Game {
   const points = [
     a * n + z,
     z * n + a,
-    z * n + z,
     a * n + a,
+    z * n + z,
     m * n + a,
     m * n + z,
     a * n + m,
     z * n + m,
-  ].slice(0, h - (h % 2));
-  if (h % 2) points.push(m * n + m);
+  ].slice(0, h === 3 ? 3 : h - (h % 2));
+  if (h === 5 || h === 7 || h === 9) points.push(m * n + m);
   points.forEach((i) => (b[i] = 1));
   return {
     n,

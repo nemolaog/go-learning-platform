@@ -1,6 +1,15 @@
 import { init, play, setup, type Game } from "@sensei/go-engine";
 export type Props = Record<string, string[]>;
 export type Tree = { p: Props; k: Tree[] };
+const maxNodes = 1000,
+  maxDepth = 100,
+  maxLength = 500000;
+function checkLimits(count: number, depth: number, length: number) {
+  if (count > maxNodes)
+    throw Error("SGF exceeds 1,000 nodes. Remove a branch first.");
+  if (depth > maxDepth) throw Error("SGF exceeds 100 branch levels.");
+  if (length > maxLength) throw Error("SGF exceeds 500,000 characters.");
+}
 export function root(n = 9, komi = 6.5, h = 0): Tree {
   const g = init(n, komi, h);
   return {
@@ -31,12 +40,26 @@ export function index(n: number, s: string) {
 }
 export function apply(t: Tree, g?: Game): Game {
   const p = t.p;
+  for (const key of ["B", "W", "PL", "SZ", "GM", "HA", "KM", "FF", "C", "RE"])
+    if (p[key] && p[key].length !== 1) throw Error(key + " requires one value");
+  if (p.PL && !["B", "W"].includes(p.PL[0])) throw Error("PL must be B or W");
+  if ((p.B || p.W) && (p.PL || p.AB || p.AW || p.AE))
+    throw Error("Separate moves and setup into different nodes");
   let a = g ?? init(Number(p.SZ?.[0] ?? 19), Number(p.KM?.[0] ?? 0));
   for (const k of ["TR", "SQ", "MA", "CR", "SL", "LB"])
-    for (const s of p[k] ?? []) index(a.n, s.slice(0, 2));
+    for (const s of p[k] ?? []) {
+      if (k === "LB" && (s[2] !== ":" || s.length < 4))
+        throw Error("Invalid SGF label");
+      index(a.n, k === "LB" ? s.slice(0, 2) : s);
+    }
   if (!g && Number(p.HA?.[0]) > 1) a.turn = 2;
+  const used = new Set<string>();
   for (const [c, key] of ["AE", "AB", "AW"].entries())
-    for (const s of p[key] ?? []) a = setup(a, index(a.n, s), c);
+    for (const s of p[key] ?? []) {
+      if (used.has(s)) throw Error("Conflicting setup at " + s);
+      used.add(s);
+      a = setup(a, index(a.n, s), c);
+    }
   if (p.PL) a = { ...a, turn: p.PL[0] === "W" ? 2 : 1 };
   if (p.B && p.W) throw Error("Two moves");
   const s = (p.B ?? p.W)?.[0];
@@ -56,28 +79,31 @@ export function parse(s: string) {
     i++;
   }
   function tree(depth: number, g?: Game): Tree {
-    if (depth > 100) throw Error("Too many branches");
+    checkLimits(count, depth, s.length);
     expect("(");
     let first: Tree | undefined, last: Tree | undefined;
     do {
       expect(";");
-      if (++count > 1000) throw Error("Record too long");
+      checkLimits(++count, depth, s.length);
       const p: Props = {};
       while (peek() && /[A-Z]/.test(s[i])) {
         const start = i;
         while (i < s.length && /[A-Z]/.test(s[i])) i++;
         const key = s.slice(start, i);
+        if (p[key]) throw Error("Duplicate SGF property " + key);
         p[key] = [];
         do {
           expect("[");
           let v = "";
           while (i < s.length && s[i] !== "]") {
-            if (s[i] === "\\") {
-              i++;
-              if (s[i] === "\n") {
-                i++;
-                continue;
-              }
+            const escaped = s[i] === "\\";
+            if (escaped) i++;
+            if (i === s.length) throw Error("Unfinished SGF escape");
+            if (s[i] === "\r" || s[i] === "\n") {
+              const first = s[i++];
+              if (s[i] === (first === "\r" ? "\n" : "\r")) i++;
+              if (!escaped) v += "\n";
+              continue;
             }
             v += s[i++];
           }
@@ -98,28 +124,40 @@ export function parse(s: string) {
     expect(")");
     return first;
   }
-  if (s.length > 500000) throw Error("File too large");
+  checkLimits(0, 0, s.length);
   const t = tree(0);
   if (peek()) throw Error("One game per file");
   return t;
 }
 export function write(t: Tree): string {
-  let out = "(";
-  for (;;) {
-    out +=
-      ";" +
-      Object.entries(t.p)
-        .map(
-          ([key, values]) =>
-            key +
-            values
-              .map((v) => "[" + v.replace(/[\\\]]/g, "\\$&") + "]")
-              .join(""),
-        )
-        .join("");
-    if (t.k.length !== 1) return out + t.k.map(write).join("") + ")";
-    t = t.k[0];
+  let out = "",
+    count = 0;
+  function branch(t: Tree, depth: number) {
+    out += "(";
+    for (;;) {
+      checkLimits(++count, depth, out.length);
+      out +=
+        ";" +
+        Object.entries(t.p)
+          .map(
+            ([key, values]) =>
+              key +
+              values
+                .map((v) => "[" + v.replace(/[\\\]]/g, "\\$&") + "]")
+                .join(""),
+          )
+          .join("");
+      if (t.k.length !== 1) {
+        for (const child of t.k) branch(child, depth + 1);
+        out += ")";
+        checkLimits(count, depth, out.length);
+        return;
+      }
+      t = t.k[0];
+    }
   }
+  branch(t, 0);
+  return out;
 }
 export function replay(t: Tree, path: number[]) {
   let g = apply(t);

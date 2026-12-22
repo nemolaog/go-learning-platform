@@ -1,5 +1,30 @@
 # Progress · 2026-12-17
 
+## Phase 2.2 · GS-SGF-005 · Independent review passed
+
+Studio compares the completed save snapshot with the current tree and disables duplicate saves while a write is pending. Two Edge regressions held a real Web Lock. The first write persisted `first`, retained `second` in Notes and reported unsaved changes. Saving again and reloading restored `second`. Repeated clicks left exactly one queued request.
+
+ESLint, 95 unit tests, production build and the HTML/asset check passed. All 20 isolated Playwright cases passed against the production preview, including GS-SGF-004 with and without Web Locks, export after conflict, cancellation, quota failure and corrupt-record recovery. The temporary PostgreSQL server was stopped. The fallback without Web Locks remains non-atomic. No dependencies or deployment configuration changed.
+
+## Phase 2.1 · GS-SGF-004 · Independent review completed
+
+Two Edge pages in one browser context reproduced the overwrite before the fix. Page B saved newer while Page A's replacement prompt remained open. After the fix, Page A's confirmation left `(;SZ[9]C[newer])` in storage, displayed a conflict and allowed export of `(;SZ[9]C[older])`. Both the normal and Web Locks-disabled cases passed. The final check and write share an exclusive lock where available. No lock spans confirmation. The fallback remains non-atomic for simultaneous writers.
+
+ESLint, all 95 unit tests, the production build and the HTML/asset check passed. The first integrated run exposed a read before asynchronous save completion in the 1,000-node test. It now waits for the success message before checking the same node count. The final isolated production preview run passed all 18 Playwright cases, including simultaneous first saves, replacement, cancellation, quota failure, corrupt record recovery and stale-save detection. The disposable PostgreSQL server was stopped. No dependencies or deployment settings changed.
+
+## Phase 2 · Independent review completed
+
+Baseline `81808f11bea583fc9742d49b63c758e86ac745b0`.
+
+- GS-ENG-001 and GS-TEST-001. All 24 fixed handicap sets matched independent labels, with White to play, correct repetition keys and identical positions after SGF round-trip. The legal triple-ko fixture rejected both immediate and delayed repetitions. Snapback captured two stones. The neutral fixture scored 1–1 at zero komi. Rejected moves preserved the complete game state.
+- GS-SGF-001. Reader and writer accepted 999 and 1,000 nodes and rejected 1,001. Length 500,000 and depth 100 passed, while 500,001 and 101 failed. The editor preserved branches after failed import, reopened a 1,000-node edit, recovered unreadable text and retained stored data after cancellation, a stale save and simulated quota failure.
+- GS-SGF-002 and GS-SGF-003. All four newline encodings passed hard and soft break tests. Escapes, Unicode, unknown property lists and both variation states survived round-trip. Ambiguous setup, moves, properties and invalid coordinates were rejected.
+- GS-UI-001. Edge verified all four arrows at corners and edge midpoints on all three board sizes. Pointer, focus and read-only checks passed.
+
+Local lint, 95 Vitest tests and the production build passed. The artifact check verified index.html and two linked assets. Two isolated Edge runs against the built frontend passed 11 tests each, with 14 distinct cases across both runs. The first included an ephemeral PostgreSQL database and all existing platform tests. The second added quota failure and direct reloads of /#/play and /#/practice. The temporary server was stopped. No production database, dependencies, Vercel settings or build scripts changed. No Phase 2 deployment was attempted.
+
+Remaining limits include partial FF4 semantics, per-edit serialization cost near capacity, non-atomic cross-tab browser saves and browser coverage limited to Edge. See GO_ENGINE.md and SGF.md for conventions.
+
 ## GS-DEP-001 · Closed
 GitHub main and the successful [Vercel deployment](https://vercel.com/mohans-projects-880f6d09/go-learning-platform/b9tqu69wy6u3ZuHQqC6ddnYyUCeV) matched commit `e51588a95bb76cd87cbe32a6a9faf3f4903f6e2f`. Edge verified the [production site](https://go-learning-platform-alpha.vercel.app) after reload on both hash routes. The board rendered and both bundled assets loaded.
 
