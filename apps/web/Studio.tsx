@@ -11,6 +11,7 @@ import {
   type Props,
 } from "@sensei/sgf";
 import { Board } from "./Board";
+import { BoardSettings } from "./BoardSettings";
 import {
   ChevronLeft,
   ChevronRight,
@@ -32,17 +33,15 @@ const tools: Record<string, string> = {
   LB: "Label",
   SL: "◆",
 };
-const demo =
-  "(;FF[4]GM[1]SZ[9]KM[6.5]AB[cc][dc][ed][ef][fg][cg][gd][eb][fb][gb]AW[gc][fc][ec][dd][de][df][fe][gg]PL[B]TR[ec]C[Can you put the marked white group in Atari? Explore a continuation on the board.])";
 function loadStudy(study: boolean) {
   let saved: string | null = null;
-  if (!study) return { tree: root(), saved, error: "" };
+  if (!study) return { tree: root(19), saved, error: "" };
   try {
     saved = localStorage.getItem("study");
-    return { tree: parse(saved ?? demo), saved, error: "" };
+    return { tree: saved === null ? root(19) : parse(saved), saved, error: "" };
   } catch {
     return {
-      tree: parse(demo),
+      tree: root(19),
       saved,
       error:
         saved === null
@@ -197,35 +196,11 @@ export function Studio({ study }: { study: boolean }) {
       say(String(e));
     }
   }
-  function fresh(size = n) {
-    try {
-      reset(
-        root(
-          size,
-          Number(prompt("Komi", "6.5") ?? 6.5),
-          Number(prompt("Handicap (0 or 2–9)", "0") ?? 0),
-        ),
-      );
-    } catch (e) {
-      say(String(e));
-    }
-  }
   return (
     <>
       <div className="heading">
         <h1>{study ? "Study board" : "Local play"}</h1>
-        <select
-          aria-label="Board size"
-          value={n}
-          onChange={(e) => fresh(+e.target.value)}
-        >
-          {[9, 13, 19].map((x) => (
-            <option key={x} value={x}>
-              {x} × {x}
-            </option>
-          ))}
-        </select>
-        <button onClick={() => fresh()}>New board</button>
+        <BoardSettings size={n} komi={g.komi} onCreate={reset} />
       </div>
       <div className="layout">
         <Board

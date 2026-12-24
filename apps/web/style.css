@@ -1,4 +1,84 @@
 @import "tailwindcss";
+.settings {
+  margin: auto;
+  width: min(420px, 92vw);
+  padding: clamp(18px, 4vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 24px 72px #071d1933;
+}
+.settings::backdrop {
+  background: #0c201a88;
+  backdrop-filter: blur(3px);
+}
+.settings .row:first-child button {
+  flex: none;
+  padding: 7px;
+  margin: 0;
+}
+.settings h2 {
+  font: bold 28px Georgia;
+  margin: 0;
+}
+.settings fieldset {
+  margin-top: 22px;
+}
+.settings legend,
+.settings label {
+  font-weight: 600;
+}
+.sizes,
+.settings-fields {
+  display: flex;
+  gap: 10px;
+}
+.settings label {
+  flex: 1;
+  min-width: 0;
+  margin: 10px 0;
+}
+.sizes label {
+  position: relative;
+}
+.sizes input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.sizes span {
+  display: block;
+  text-align: center;
+  border: 1px solid var(--line);
+  padding: 12px 0;
+  border-radius: 10px;
+}
+.sizes input:checked + span {
+  background: #20654e;
+  color: white;
+  border-color: #20654e;
+}
+.sizes input:focus-visible + span {
+  outline: 3px solid #c89343;
+  outline-offset: 2px;
+}
+.settings-fields select,
+.settings-fields input[type="number"] {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  height: 46px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 16px;
+}
+.settings p {
+  font-size: 14px;
+  opacity: 0.8;
+}
 :root {
   --bg: #f4f5ef;
   --card: #fff;

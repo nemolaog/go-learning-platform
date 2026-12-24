@@ -219,8 +219,9 @@ test("cancel then confirm replacement of a valid study", async ({ page }) => {
 for (const n of [9, 13, 19]) {
   test("keyboard edges on " + n, async ({ page }) => {
     await page.goto("/#/play");
-    page.on("dialog", (dialog) => dialog.accept(dialog.defaultValue()));
-    await page.getByLabel("Board size").selectOption(String(n));
+    await page.getByRole("button", { name: /New board/ }).click();
+    await page.getByRole("radio", { name: n + " × " + n }).check();
+    await page.getByRole("button", { name: "Create board" }).click();
     const cells = page.getByLabel("Go board").getByRole("button");
     await expect(cells).toHaveCount(n * n);
     const mid = (n - 1) / 2;

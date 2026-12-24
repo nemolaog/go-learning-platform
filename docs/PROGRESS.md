@@ -1,5 +1,19 @@
 # Progress · 2026-12-17
 
+## Phase 3.1 · Awaiting independent review
+
+Baseline `da4c00bfba5dae2c65837658b2dbd99f5b3d1e74` plus the existing local Board Settings changes. No database migration, dependency, engine, SGF or deployment configuration changes.
+
+- GS-TSU-001. Explicit practice and submission states separate hints, review, attempt creation and network recovery. Read-only review preserves the working line. Failed submissions can retry the same scoped request without adding a second database row.
+- GS-TSU-002. An ordered trie preserves authored alternatives. Shared validation covers setup, paths, terminal conflicts and legality. The new Capture two corners exercise has six lines with two captures per line. See [Tsumego](TSUMEGO.md).
+- PASS on Windows: ESLint, 129 unit tests (95 existing plus 34 new), strict TypeScript, production build and artifact checks. The isolated Edge production preview suite passed all 25 tests (21 existing plus four new). An initial run exposed two incorrect new test assumptions about the H7 capture and the review cursor reset. Both were corrected before the complete rerun.
+- PASS with a disposable PostgreSQL database: teacher editing and assignment, invalid publication rejection, alternative student line, concurrent duplicate requests, lost-response recovery, classroom permissions and synchronization. The temporary database was stopped. Edge also verified mobile review at 390 pixels, SGF safeguards and Board Settings. A separate preview with API requests blocked verified both 19×19 boards, daily practice and variation six.
+- Limits: 9×9 exercises, client-visible solutions, browser-local daily history, no proof of tactical completeness. Legacy requests without UUIDs cannot be deduplicated. Incompatible snapshots require instructor review and remain unchanged. Review the new corner exercise for pedagogical quality and omitted defenses. Other browsers and remote deployment were not tested.
+
+## Board setup
+
+Fresh study and local play sessions start on an empty 19×19 board. Saved studies retain their recorded size. A centered dialog collects size, komi and handicap before replacing the board. ESLint, 95 unit tests, production build and asset checks passed. Edge passed all 18 board and integrity tests, including cancellation, mobile-width setup and saved-size recovery. The desktop preview was visually checked. Backend scenarios and other browsers were not rerun for this UI change.
+
 ## Phase 2.2 · GS-SGF-005 · Independent review passed
 
 Studio compares the completed save snapshot with the current tree and disables duplicate saves while a write is pending. Two Edge regressions held a real Web Lock. The first write persisted `first`, retained `second` in Notes and reported unsaved changes. Saving again and reloading restored `second`. Repeated clicks left exactly one queued request.

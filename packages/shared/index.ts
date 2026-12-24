@@ -1,14 +1,6 @@
-import { init, setup, play, type Color } from "@sensei/go-engine";
-export type Puzzle = {
-  title: string;
-  hint: string;
-  turn: Color;
-  black: number[];
-  white: number[];
-  lines: number[][];
-  category: string;
-  level: string;
-};
+import type { Puzzle } from "./solutions";
+export * from "./solutions";
+export * from "./practice";
 export const puzzles: Puzzle[] = [
   {
     title: "Capture either stone",
@@ -40,19 +32,21 @@ export const puzzles: Puzzle[] = [
     category: "Atari",
     level: "Intermediate",
   },
+  {
+    title: "Capture two corners",
+    hint: "Three white stones are in Atari. After White extends, capture the remaining isolated stone.",
+    black: [1, 7, 79],
+    white: [0, 8, 80],
+    turn: 1,
+    lines: [
+      [9, 17, 71],
+      [9, 71, 17],
+      [17, 9, 71],
+      [17, 71, 9],
+      [71, 9, 17],
+      [71, 17, 9],
+    ],
+    category: "Capture",
+    level: "Beginner",
+  },
 ];
-export function position(p: Puzzle, line: number[] = []) {
-  let g = init();
-  for (const i of p.black) g = setup(g, i, 1);
-  for (const i of p.white) g = setup(g, i, 2);
-  g.turn = p.turn;
-  for (const i of line) g = play(g, i);
-  return g;
-}
-export function answer(p: Puzzle, line: number[]) {
-  position(p, line);
-  const options = p.lines.filter((l) => line.every((v, i) => v === l[i]));
-  if (!options.length) return "Try again";
-  if (options.some((l) => l.length === line.length)) return "Solved";
-  return options[0][line.length];
-}

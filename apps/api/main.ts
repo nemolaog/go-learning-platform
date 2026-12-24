@@ -16,7 +16,7 @@ import { PrismaClient } from "@prisma/client";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { Server } from "socket.io";
 import { z } from "zod";
-import { answer, position } from "@sensei/shared";
+import { compile, points, verifyAttempt } from "@sensei/shared";
 import { parse, replay, type Tree } from "@sensei/sgf";
 import { init, play, setup, type Game } from "@sensei/go-engine";
 const db = new PrismaClient(),
@@ -28,17 +28,6 @@ function auth(key: string) {
   if (!u || u.expires < Date.now()) throw new UnauthorizedException();
   return u;
 }
-const points = z.array(z.number().int().min(0).max(80)).max(81);
-const puzzle = z.object({
-  title: z.string().min(1),
-  category: z.string(),
-  level: z.string(),
-  hint: z.string(),
-  turn: z.union([z.literal(1), z.literal(2)]),
-  black: points,
-  white: points,
-  lines: z.array(points.min(1)).min(1).max(50),
-});
 let requests = 0;
 setInterval(() => {
   requests = 0;
@@ -107,7 +96,7 @@ class Api {
         classId: z.string(),
         text: z.string().min(1),
         due: z.coerce.date(),
-        puzzle,
+        puzzle: z.unknown(),
       })
       .safeParse(body);
     if (!r.success) throw new BadRequestException();
@@ -116,28 +105,26 @@ class Api {
       !(await db.class.count({ where: { id: r.data.classId, owner: u.id } }))
     )
       throw new ForbiddenException();
-    const p = r.data.puzzle;
+    let puzzle;
     try {
-      if (
-        new Set([...p.black, ...p.white]).size !==
-        p.black.length + p.white.length
-      )
-        throw Error();
-      for (const l of p.lines) {
-        if (!(l.length % 2)) throw Error();
-        position(p, l);
-      }
-    } catch {
-      throw new BadRequestException();
+      puzzle = compile(r.data.puzzle).puzzle;
+    } catch (e) {
+      throw new BadRequestException(String(e));
     }
-    return db.lesson.create({ data: r.data });
+    return db.lesson.create({ data: { ...r.data, puzzle } });
   }
   @Post("attempt") async attempt(
     @Headers("authorization") key: string,
     @Body() body: unknown,
   ) {
     const u = auth(key),
-      r = z.object({ id: z.string(), line: points.min(1) }).safeParse(body);
+      r = z
+        .object({
+          id: z.string(),
+          line: points.min(1),
+          requestId: z.string().uuid().optional(),
+        })
+        .safeParse(body);
     if (!r.success) throw new BadRequestException();
     const l = await db.lesson.findFirst({
       where: {
@@ -146,15 +133,26 @@ class Api {
       },
     });
     if (!l) throw new ForbiddenException();
-    let solved = false;
+    let solved;
     try {
-      solved = answer(puzzle.parse(l.puzzle), r.data.line) === "Solved";
-    } catch {
-      throw new BadRequestException();
+      solved = verifyAttempt(compile(l.puzzle), r.data.line);
+    } catch (e) {
+      throw new BadRequestException(String(e));
     }
-    return db.attempt.create({
-      data: { studentId: u.id, lessonId: l.id, line: r.data.line, solved },
+    const data = { studentId: u.id, lessonId: l.id, line: r.data.line, solved };
+    if (!r.data.requestId) return db.attempt.create({ data });
+    // The existing primary key makes retries safe even after a lost response.
+    const id = [u.id, l.id, r.data.requestId].join(":");
+    await db.attempt.createMany({
+      data: [{ id, ...data }],
+      skipDuplicates: true,
     });
+    const attempt = await db.attempt.findUniqueOrThrow({ where: { id } });
+    if (JSON.stringify(attempt.line) !== JSON.stringify(data.line))
+      throw new BadRequestException(
+        "This request already recorded a different line.",
+      );
+    return attempt;
   }
   @Get("records") records(@Headers("authorization") key: string) {
     return db.record.findMany({ where: { owner: auth(key).id } });

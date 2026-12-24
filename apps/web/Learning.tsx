@@ -1,9 +1,10 @@
+import { Training } from "./Training";
 import { Editor } from "./Editor";
 import React, { useState, useEffect } from "react";
 import { create } from "zustand";
 import { useQuery } from "@tanstack/react-query";
 import { io } from "socket.io-client";
-import { puzzles, position, answer, type Puzzle } from "@sensei/shared";
+import { compile, type Puzzle } from "@sensei/shared";
 import type { Game } from "@sensei/go-engine";
 import { Board } from "./Board";
 type Session = { key: string; role: string };
@@ -28,112 +29,24 @@ export function Practice({
   task?: Lesson;
   refresh?: () => void;
 }) {
-  const [p, select] = useState(
-      task?.puzzle ??
-        puzzles[Math.floor(Date.now() / 86400000) % puzzles.length],
-    ),
-    [line, set] = useState<number[]>([]),
-    [msg, say] = useState(""),
-    [filter, change] = useState(""),
-    [history, save] = useState<string[]>(() =>
-      JSON.parse(localStorage.getItem("practice") || "[]"),
-    );
-  function retry() {
-    set([]);
-    say("");
-  }
-  function move(i: number) {
-    try {
-      const next = [...line, i],
-        result = answer(p, next);
-      if (typeof result === "number") {
-        set([...next, result]);
-        say("Your turn");
-        return;
-      }
-      say(result);
-      if (result === "Solved") set(next);
-      if (task)
-        call("attempt", { id: task.id, line: next })
-          .then(refresh)
-          .catch((e) => say(String(e)));
-      else {
-        const h = [p.title + " · " + result, ...history];
-        save(h);
-        localStorage.setItem("practice", JSON.stringify(h));
-      }
-    } catch (e) {
-      say(String(e));
-    }
-  }
   return (
-    <>
-      <h1>{task ? "Homework" : "Daily practice"}</h1>
-      <div className="layout">
-        <Board
-          g={position(p, line)}
-          click={move}
-          locked={msg === "Solved" || msg === "Solution"}
-        />
-        <aside>
-          <section>
-            <small>
-              {p.category} · {p.level}
-            </small>
-            <h2>{p.title}</h2>
-            <p>{p.turn === 1 ? "Black" : "White"} starts · Authored puzzle</p>
-            <output>{msg}</output>
-            <div className="row">
-              <button onClick={() => say(p.hint)}>Hint</button>
-              <button onClick={retry}>Retry</button>
-              <button
-                onClick={() => {
-                  set(p.lines[0]);
-                  say("Solution");
-                }}
-              >
-                Solution
-              </button>
-            </div>
-          </section>
-          {!task && (
-            <section>
-              <small>Problem library</small>
-              <input
-                placeholder="Category or level"
-                value={filter}
-                onChange={(e) => change(e.target.value)}
-              />
-              {puzzles
-                .filter((x) =>
-                  (x.category + x.level)
-                    .toLowerCase()
-                    .includes(filter.toLowerCase()),
-                )
-                .map((x) => (
-                  <button
-                    className={x === p ? "active" : ""}
-                    key={x.title}
-                    onClick={() => {
-                      select(x);
-                      retry();
-                    }}
-                  >
-                    {x.title}
-                  </button>
-                ))}
-              <p>
-                {history.filter((s) => s.endsWith("Solved")).length} solved
-                attempts / {history.length}
-              </p>
-              {history.slice(0, 4).map((x, i) => (
-                <div key={i}>{x}</div>
-              ))}
-            </section>
-          )}
-        </aside>
-      </div>
-    </>
+    <Training
+      key={task?.id}
+      puzzle={task?.puzzle}
+      submit={
+        task
+          ? async (line, requestId) => {
+              const result = await call("attempt", {
+                id: task.id,
+                line,
+                requestId,
+              });
+              return result.solved;
+            }
+          : undefined
+      }
+      refresh={refresh}
+    />
   );
 }
 type Lesson = {
@@ -179,15 +92,15 @@ function Dashboard() {
                   call("lesson", {
                     ...values,
                     classId: c.id,
-                    puzzle: JSON.parse(String(values.puzzle)),
+                    puzzle: compile(JSON.parse(String(values.puzzle))).puzzle,
                   })
                     .then(() => {
                       say("Assigned");
                       refetch();
                     })
                     .catch((e) => say(String(e)));
-                } catch {
-                  say("Invalid JSON");
+                } catch (error) {
+                  say(String(error));
                 }
               }}
             >
@@ -205,7 +118,11 @@ function Dashboard() {
           {c.lessons.map((l) => (
             <section key={l.id}>
               <small>Due {l.due.slice(0, 10)}</small>
-              <h2>{l.puzzle.title}</h2>
+              <h2>
+                {typeof l.puzzle?.title === "string"
+                  ? l.puzzle.title
+                  : "Exercise needs review"}
+              </h2>
               <p>{l.text}</p>
               {role === "Student" && (
                 <button onClick={() => set(l)}>Practice</button>

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { position, puzzles, type Puzzle } from "@sensei/shared";
+import { compile, position, puzzles, type Puzzle } from "@sensei/shared";
 import { Board } from "./Board";
 export function Editor() {
   const [p, set] = useState<Puzzle>(puzzles[0]),
@@ -79,10 +79,15 @@ export function Editor() {
           </button>
           <button
             type="button"
-            disabled={line.length % 2 !== 1}
+            disabled={!line.length}
             onClick={() => {
-              set({ ...p, lines: [...p.lines, line] });
-              path([]);
+              try {
+                set(compile({ ...p, lines: [...p.lines, line] }).puzzle);
+                path([]);
+                say("");
+              } catch (e) {
+                say(String(e));
+              }
             }}
           >
             Add solution
@@ -100,9 +105,11 @@ export function Editor() {
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  set({ ...p, lines: p.lines.filter((_, j) => i !== j) })
-                }
+                onClick={() => {
+                  set({ ...p, lines: p.lines.filter((_, j) => i !== j) });
+                  path([]);
+                  say("");
+                }}
               >
                 Remove
               </button>
